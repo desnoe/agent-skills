@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Charger les secrets bruts (raw_secret) s'ils ne sont pas encore dans l'environnement au boot de la VM
-if [ -r /opt/antigravity/tokens/byoc_raw.env ]; then
-  set -a
-  # shellcheck source=/dev/null
-  . /opt/antigravity/tokens/byoc_raw.env
-  set +a
-fi
+export PATH="/opt/antigravity/bin:$PATH"
 
-# 1. Dépendances système (rclone + fuse3)
+# Charger les secrets utilisateur (byoc.env + byoc_raw.env) s'ils ne sont pas encore chargés au boot de la VM
+for env_file in /opt/antigravity/tokens/byoc.env /opt/antigravity/tokens/byoc_raw.env; do
+  if [ -r "$env_file" ]; then
+    set -a
+    # shellcheck source=/dev/null
+    . "$env_file"
+    set +a
+  fi
+done
+
+# 1. Dépendances
 command -v rclone >/dev/null || (sudo apt-get update && sudo apt-get install -y rclone fuse3)
 
-# 2. Montage FUSE Obsidian (Dropbox -> ~/obsidian)
+# 2. Montage Obsidian (Dropbox)
 if [ -n "${DROPBOX_RCLONE_TOKEN:-}" ]; then
   mkdir -p ~/.config/rclone ~/obsidian
   (
@@ -25,40 +29,36 @@ if [ -n "${DROPBOX_RCLONE_TOKEN:-}" ]; then
     --vfs-write-back 2s \
     --dir-cache-time 30s \
     --daemon
+else
+  echo "WARN: DROPBOX_RCLONE_TOKEN absent, ~/obsidian non monté" >&2
 fi
 
-# 3. Installation & configuration YouTrack CLI
-command -v youtrack >/dev/null || (
-  curl -fsSL https://jb.gg/youtrack-cli/install | bash
-  sudo mv ~/.local/bin/youtrack /usr/local/bin/
-)
+# 3. Installation YouTrack CLI
+command -v youtrack >/dev/null || (curl -fsSL https://jb.gg/youtrack-cli/install | bash && sudo mv ~/.local/bin/youtrack /usr/local/bin/)
+# Retire le garde interactif de ~/.bashrc (bloc "case $- in ... esac") pour que les variables soient visibles des shells non interactifs
 sed -i '/case \$- in/,/esac/d' ~/.bashrc 2>/dev/null || true
 if [ -n "${YOUTRACK_URL:-}" ]; then
-  grep -qxF 'export YOUTRACK_BASE_URL="${YOUTRACK_URL%/}"' ~/.bashrc || echo 'export YOUTRACK_BASE_URL="${YOUTRACK_URL%/}"' >> ~/.bashrc
   export YOUTRACK_BASE_URL="${YOUTRACK_URL%/}"
+  grep -qxF 'export YOUTRACK_BASE_URL="${YOUTRACK_URL%/}"' ~/.bashrc || echo 'export YOUTRACK_BASE_URL="${YOUTRACK_URL%/}"' >> ~/.bashrc
 fi
 
-# 4. Installation & authentification gcx (Grafana Cloud)
-if command -v gh >/dev/null; then
-  command -v gcx >/dev/null || (
-    tmp=$(mktemp -d)
-    gh release download -R grafana/gcx -p "*linux_$(dpkg --print-architecture).tar.gz" -D "$tmp"
-    sudo tar -xzf "$tmp"/gcx_*_linux_*.tar.gz -C /usr/local/bin gcx
-    rm -rf "$tmp"
-  )
+# 4. Installation + Auth gcx (Grafana)
+command -v gcx >/dev/null || (
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  gh release download -R grafana/gcx -p "*linux_$(dpkg --print-architecture).tar.gz" -D "$tmp"
+  sudo tar -xzf "$tmp"/gcx_*_linux_*.tar.gz -C /usr/local/bin gcx
+)
+# Stockage en clair (pas de trousseau sur la VM) : doit aussi s'appliquer aux futurs shells et à l'agent
+export GCX_KEYCHAIN=off
+grep -qxF 'export GCX_KEYCHAIN=off' ~/.bashrc || echo 'export GCX_KEYCHAIN=off' >> ~/.bashrc
+if [ -n "${GRAFANA_TOKEN:-}" ]; then
+  gcx login domus --server "${GRAFANA_SERVER:-https://domus.grafana.net}" --token "${GRAFANA_TOKEN}" --yes \
+    || echo "WARN: gcx login a échoué (token ou réseau), poursuite du boot" >&2
 fi
 
-if command -v gcx >/dev/null && [ -n "${GRAFANA_TOKEN:-}" ]; then
-  GRAFANA_URL="${GRAFANA_SERVER:-https://domus.grafana.net}"
-  if [ -n "${GRAFANA_CLOUD_TOKEN:-}" ]; then
-    gcx login domus --server "${GRAFANA_URL}" --token "${GRAFANA_TOKEN}" --cloud-token "${GRAFANA_CLOUD_TOKEN}" --yes
-  else
-    gcx login domus --server "${GRAFANA_URL}" --token "${GRAFANA_TOKEN}" --yes
-  fi
-fi
-
-# 5. Installation unifiée des Skills Agents (~/.agents/skills)
+# 5. Installation automatique des Skills pour Antigravity
 mkdir -p ~/.agents/skills
-command -v youtrack >/dev/null && youtrack skill install -a antigravity
-command -v gcx >/dev/null && gcx agent skills install gcx --force
-command -v gh >/dev/null && gh skill install desnoe/agent-skills --all --dir ~/.agents/skills --force
+youtrack skill install -a codex
+gcx agent skills install gcx --force
+gh skill install desnoe/agent-skills --all --dir ~/.agents/skills --force
