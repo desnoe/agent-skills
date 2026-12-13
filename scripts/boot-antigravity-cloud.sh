@@ -59,6 +59,6 @@ fi
 
 # 5. Installation unifiée des Skills Agents (~/.agents/skills)
 mkdir -p ~/.agents/skills
-command -v youtrack >/dev/null && youtrack skill install -a github-copilot
+command -v youtrack >/dev/null && youtrack skill install -a antigravity
 command -v gcx >/dev/null && gcx agent skills install gcx --force
 command -v gh >/dev/null && gh skill install desnoe/agent-skills --all --dir ~/.agents/skills --force

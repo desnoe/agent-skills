@@ -7,7 +7,7 @@ Personal AI agent skills (`skills/*/SKILL.md`) and Cloud VM bootstrap scripts fo
 - **`obsidian`** (`skills/obsidian/SKILL.md`): conventions for reading/editing the universal `~/obsidian` vault and enforcing the boundary between **Obsidian** (upstream/cross-project/personal notes), **GitHub repositories** (code documentation via `gh`), and **YouTrack** (`VIE` & `CODE` task management via `youtrack`).
 
 Vendor CLI skills are installed directly from their respective binaries rather than duplicated here:
-- `youtrack skill install -a github-copilot` (`youtrack-cli`)
+- `youtrack skill install -a antigravity` (`youtrack-cli`)
 - `gcx agent skills install gcx --force` (`gcx`)
 
 ## Installation
@@ -32,7 +32,7 @@ Symlink skills directly into `~/.agents/skills/` so local edits take effect imme
 ```bash
 mkdir -p ~/.agents/skills
 ln -sfn ~/git/github.com/desnoe/agent-skills/skills/obsidian ~/.agents/skills/obsidian
-youtrack skill install -a github-copilot
+youtrack skill install -a antigravity
 gcx agent skills install gcx --force
 ```
 
