@@ -59,6 +59,6 @@ fi
 
 # 5. Installation automatique des Skills pour Antigravity
 mkdir -p ~/.agents/skills
-youtrack skill install -a codex
+youtrack skill install -a antigravity
 gcx agent skills install gcx --force
 gh skill install desnoe/agent-skills --all --dir ~/.agents/skills --force

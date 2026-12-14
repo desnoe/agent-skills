@@ -1,9 +1,6 @@
 ---
 name: obsidian
-description: >
-  Use whenever reading, creating, organizing, or updating notes in the personal
-  Obsidian vault (~/obsidian), or when deciding where documentation and tasks
-  belong across Obsidian, GitHub repositories, and YouTrack (VIE and CODE).
+description: Use whenever reading, creating, organizing, or updating notes in the personal Obsidian vault (~/obsidian), or when deciding where documentation and tasks belong across Obsidian, GitHub repositories, and YouTrack (VIE and DEV).
 ---
 
 # Obsidian
